@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Marketplace Final Stable</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0f172a;
+  color:white;
+  text-align:center;
+}
+
+.box{
+  width:340px;
+  margin:20px auto;
+  background:#1e293b;
+  padding:20px;
+  border-radius:10px;
+}
+
+input, select, textarea{
+  width:90%;
+  padding:10px;
+  margin:5px;
+  border:none;
+  border-radius:5px;
+}
+
+button{
+  padding:8px;
+  margin:4px;
+  border:none;
+  border-radius:6px;
+  background:#06b6d4;
+  color:white;
+  cursor:pointer;
+}
+
+.hidden{display:none;}
+
+.topbar{
+  display:flex;
+  justify-content:space-between;
+  padding:10px;
+  background:#111827;
+}
+
+.grid{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:15px;
+}
+
+.card{
+  width:220px;
+  background:#1e293b;
+  padding:15px;
+  border-radius:10px;
+}
+
+.price{color:#22c55e;}
+
+pre{
+  text-align:left;
+  background:#0b1220;
+  padding:8px;
+  border-radius:5px;
+  overflow:auto;
+}
+</style>
+</head>
+
+<body>
+
+<!-- AUTH -->
+<div id="authBox" class="box">
+  <h2>Login / Register</h2>
+
+  <input id="user" placeholder="Username">
+  <input id="pass" type="password" placeholder="Password">
+
+  <button onclick="register()">Register</button>
+  <button onclick="login()">Login</button>
+
+  <p id="msg"></p>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+  <div class="topbar">
+    <span id="welcome"></span>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- ADMIN -->
+  <div id="adminView" class="hidden box">
+
+    <h3>Admin Panel</h3>
+
+    <input id="pname" placeholder="Product Name">
+    <input id="pprice" placeholder="Price">
+    <button onclick="addProduct()">Add Product</button>
+
+    <h3>Users</h3>
+    <div id="usersList"></div>
+
+    <h3>All Orders</h3>
+    <div id="orders"></div>
+  </div>
+
+  <!-- USER -->
+  <div id="userView" class="hidden box">
+    <h3>My Orders</h3>
+    <div id="myOrders"></div>
+  </div>
+
+  <!-- MARKET -->
+  <div id="marketView">
+
+    <h2>Marketplace</h2>
+
+    <div class="grid" id="list"></div>
+
+    <!-- SELL -->
+    <div id="sellBox" class="box hidden">
+
+      <h3 id="selectedProduct">Selected: None</h3>
+
+      <select id="category">
+        <option value="">Select Category</option>
+        <option value="Roblox">Roblox</option>
+        <option value="Overwatch">Overwatch</option>
+        <option value="Shopon">Shopon</option>
+        <option value="League of Legends">League of Legends</option>
+      </select>
+
+      <select id="accountType">
+        <option value="">Payment Type</option>
+        <option value="JazzCash">JazzCash</option>
+        <option value="EasyPaisa">EasyPaisa</option>
+        <option value="Bank">Bank/Card</option>
+        <option value="Gaming">Gaming Account</option>
+      </select>
+
+      <input id="whatsapp" placeholder="WhatsApp">
+      <input id="account" placeholder="Account">
+
+      <textarea id="card" placeholder="Enter 10+ card codes (one per line)"></textarea>
+      <input id="cardImage" type="file" accept="image/*">
+
+      <button onclick="sell()">Sell</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+
+/* DATA */
+let users = JSON.parse(localStorage.getItem("users") || "[]");
+
+let products = JSON.parse(localStorage.getItem("products") || "[]");
+
+if(products.length === 0){
+  products = [
+    {name:"Roblox", price:"1500 PKR"},
+    {name:"Overwatch", price:"1000 PKR"},
+    {name:"Shopon", price:"2000 PKR"},
+    {name:"League of Legends", price:"2500 PKR"}
+  ];
+}
+
+let orders = JSON.parse(localStorage.getItem("orders") || "[]");
+
+let currentUser="";
+let currentIndex=-1;
+
+/* SAVE */
+function save(){
+  localStorage.setItem("users", JSON.stringify(users));
+  localStorage.setItem("products", JSON.stringify(products));
+  localStorage.setItem("orders", JSON.stringify(orders));
+}
+
+/* REGISTER */
+function register(){
+  users.push({user:user.value, pass:pass.value});
+  save();
+  msg.innerText="Registered ✔";
+}
+
+/* LOGIN */
+function login(){
+
+  let u=user.value, p=pass.value;
+
+  /* ADMIN */
+  if(u==="admin" && p==="S@na.123"){
+
+    currentUser=u;
+
+    authBox.classList.add("hidden");
+    app.classList.remove("hidden");
+
+    adminView.classList.remove("hidden");
+
+    welcome.innerText="Admin Panel";
+
+    render();
+    loadOrders();
+    loadUsers();
+
+    return;
+  }
+
+  /* USER */
+  let found = users.find(x=>x.user===u && x.pass===p);
+
+  if(found){
+
+    currentUser=u;
+
+    authBox.classList.add("hidden");
+    app.classList.remove("hidden");
+
+    userView.classList.remove("hidden");
+
+    welcome.innerText="Welcome "+u;
+
+    render();
+    loadMyOrders();
+  }
+}
+
+/* PRODUCTS */
+function render(){
+
+  let list=document.getElementById("list");
+  list.innerHTML="";
+
+  products.forEach((p,i)=>{
+
+    let div=document.createElement("div");
+    div.className="card";
+
+    div.innerHTML=`
+      <h3>${p.name}</h3>
+      <p class="price">${p.price}</p>
+
+      <button onclick="selectProduct(${i})">Select</button>
+      ${currentUser==="admin" ? `<button onclick="deleteProduct(${i})">Delete</button>` : ""}
+    `;
+
+    list.appendChild(div);
+  });
+}
+
+/* SELECT PRODUCT */
+function selectProduct(i){
+  currentIndex=i;
+  selectedProduct.innerText="Selected: "+products[i].name;
+  sellBox.classList.remove("hidden");
+}
+
+/* ADD PRODUCT (FIXED) */
+function addProduct(){
+
+  let n=pname.value.trim();
+  let pr=pprice.value.trim();
+
+  if(!n || !pr){
+    alert("Fill product fields!");
+    return;
+  }
+
+  products.push({name:n, price:pr});
+
+  save();
+  render();
+
+  pname.value="";
+  pprice.value="";
+
+  alert("Product Added ✔");
+}
+
+/* SELL (10+ CARDS + IMAGE) */
+function sell(){
+
+  let cards = card.value.split("\n").map(x=>x.trim()).filter(x=>x);
+
+  if(cards.length < 10){
+    alert("Please enter at least 10 card codes!");
+    return;
+  }
+
+  let imgFile = cardImage.files[0];
+  let imgURL = imgFile ? URL.createObjectURL(imgFile) : "";
+
+  orders.push({
+    user:currentUser,
+    product:products[currentIndex].name,
+    category:category.value,
+    type:accountType.value,
+    whatsapp:whatsapp.value,
+    account:account.value,
+    cards:cards,
+    image:imgURL,
+    status:"Pending"
+  });
+
+  save();
+
+  alert("Order Placed ✔");
+
+  sellBox.classList.add("hidden");
+
+  loadOrders();
+  loadMyOrders();
+}
+
+/* ADMIN ORDERS */
+function loadOrders(){
+
+  let el=document.getElementById("orders");
+  if(!el) return;
+
+  let html="";
+
+  orders.forEach((o,i)=>{
+
+    html+=`
+      <div class="card">
+        <p><b>User:</b> ${o.user}</p>
+        <p><b>Product:</b> ${o.product}</p>
+        <p><b>Status:</b> ${o.status}</p>
+
+        <pre>${o.cards ? o.cards.join("\n") : ""}</pre>
+
+        ${o.image ? `<img src="${o.image}" width="120">` : ""}
+
+        <button onclick="rejectOrder(${i})">Reject</button>
+      </div>
+    `;
+  });
+
+  el.innerHTML=html;
+}
+
+/* USERS LIST */
+function loadUsers(){
+
+  let el=document.getElementById("usersList");
+  if(!el) return;
+
+  let html="";
+
+  users.forEach(u=>{
+
+    html+=`
+      <div class="card">
+        <p>${u.user}</p>
+      </div>
+    `;
+  });
+
+  el.innerHTML=html;
+}
+
+/* REJECT ORDER */
+function rejectOrder(i){
+  orders[i].status="Rejected";
+  save();
+  loadOrders();
+  loadMyOrders();
+}
+
+/* USER ORDERS */
+function loadMyOrders(){
+
+  let el=document.getElementById("myOrders");
+  if(!el) return;
+
+  let html="";
+
+  let found=false;
+
+  orders.forEach(o=>{
+
+    if(o.user===currentUser){
+      found=true;
+
+      html+=`
+        <div class="card">
+          <p>${o.product}</p>
+          <p>Status: ${o.status}</p>
+
+          <pre>${o.cards ? o.cards.join("\n") : ""}</pre>
+
+          ${o.image ? `<img src="${o.image}" width="100">` : ""}
+        </div>
+      `;
+    }
+  });
+
+  if(!found) html="<p>No orders yet</p>";
+
+  el.innerHTML=html;
+}
+
+/* DELETE PRODUCT */
+function deleteProduct(i){
+  products.splice(i,1);
+  save();
+  render();
+}
+
+/* LOGOUT */
+function logout(){
+  location.reload();
+}
+
+</script>
+
+</body>
+</html>
